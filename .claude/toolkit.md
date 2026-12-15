@@ -1,6 +1,6 @@
-# Инструментарий Claude Code
+# Инструментарий Claude Code и Cursor
 
-Что шаблон даёт Claude Code и как настроить под проект. Правила работы — в [`CLAUDE.md`](../CLAUDE.md).
+Что шаблон даёт Claude Code и Cursor и как настроить под проект. Правила работы — в [`CLAUDE.md`](../CLAUDE.md).
 
 ## Скиллы (`.claude/skills/`)
 
@@ -73,6 +73,37 @@ python .claude/hooks/docs_lint.py docs
 `docs_lint.py` без аргументов проверяет всё, с путями — показывает замечания только по ним; код выхода 1 при ошибках, предупреждения (`warn`) его не меняют. Нужен PyYAML (`pip install pyyaml`): без него хук молчит, CLI завершается с кодом 2. Смысл требований линтер не проверяет: это `req-reviewer`.
 
 Тесты хуков работают на временном репозитории со своим конфигом и не зависят от `config.json` проекта. После правки хуков прогнать их.
+
+## Cursor (`.cursor/`)
+
+Те же скиллы и агенты, что в таблицах выше, в виде, в котором их читает Cursor. Сделано по образцу lk-context: отдельные файлы, модели Grok, протокол хуков Cursor. Процессы конкретного продукта (Jira, Test IT, Confluence) сюда не входят — они в `optional/`.
+
+| | Claude Code | Cursor |
+|---|---|---|
+| Агенты | `.claude/agents/` | `.cursor/agents/` |
+| Скиллы | `.claude/skills/` | `.cursor/skills/` |
+| Хуки | `.claude/settings.json` | `.cursor/hooks.json` |
+
+Скиллы: источник правды — `.claude/skills/`. Копия для Cursor обновляется скриптом (он же подставляет модель общего агента: в Claude Code `sonnet`, в Cursor `grok-4.7-medium`):
+
+```bash
+python scripts/sync-cursor-skills.py
+```
+
+Агенты правятся в обоих местах: текст один, отличаются модель и то, как зовут инструменты. В Cursor нет `SendMessage` — поправки `app-developer` это повторный запуск того же агента.
+
+| Агент | Модель в Cursor |
+|---|---|
+| `req-writer`, `test-case-author` | `grok-4.7-medium` |
+| `app-developer` | `grok-4.7[reasoning_effort=medium,fast=false]` |
+| `playwright-runner` | `grok-4.7[reasoning_effort=low,fast=false]` |
+| `req-reviewer`, `code-reviewer` | `grok-4.7[reasoning_effort=high,fast=false]` |
+
+`generalPurpose` без модели Grok или Composer хук `agent_model_guard` не пускает: Sonnet и Opus оплачиваются отдельно. Для механики указывайте `grok-4.7-medium`.
+
+Хуки Cursor вызывают те же проверки, что `.claude/hooks/` (токены, запись наружу, заголовок, `docs_lint`, `local_rules_check` на `sessionStart`). Свои у Cursor: `context_size_reminder` на `preCompact` (порог 70% окна — пора сделать handoff) и `agent_model_guard` на `subagentStart`. Запись во внешнюю систему по-прежнему спрашивает подтверждение, а не блокирует молча.
+
+Модуль `optional/figma` написан под Claude in Chrome. В Cursor макет читается встроенным браузером (`cursor-ide-browser`); агента подключают отдельно, когда модуль копируют в проект.
 
 ## Дополнительные модули (`optional/`)
 

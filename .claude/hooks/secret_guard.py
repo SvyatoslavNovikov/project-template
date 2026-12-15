@@ -4,8 +4,9 @@
 аргументов git add/commit (разбор — command_parse.py): упоминание каталога в тексте
 коммита или here-doc не мешает.
 
-Хук читает JSON вызова инструмента из stdin. Exit 0 без вывода = пропустить.
-Печать JSON с hookSpecificOutput.permissionDecision=deny = заблокировать.
+Хук читает JSON вызова инструмента из stdin. В Claude Code пустой stdout — пропустить,
+JSON с hookSpecificOutput.permissionDecision=deny — заблокировать. В Cursor
+(command в корне события, без tool_input) ответ — {"permission":"allow|deny"}.
 """
 import json
 import re
@@ -25,25 +26,50 @@ GENERIC_SECRET = re.compile(r"\b[A-Z][A-Z0-9_]*(TOKEN|SECRET|PASSWORD|API_KEY)" 
 AUTH_HEADER_LITERAL = re.compile(r"(Bearer|PrivateToken)\s+[A-Za-z0-9_\-\.]{15,}")
 
 
+# Cursor beforeShellExecution кладёт command в корень и ждёт {"permission": ...}.
+# Пустой stdout на таком событии блокирует команду, поэтому «пропустить» — явный allow.
+CURSOR = False
+
+
 def deny(reason: str) -> None:
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        }
-    }, ensure_ascii=False))
+    if CURSOR:
+        print(json.dumps({
+            "permission": "deny",
+            "user_message": reason,
+            "agent_message": reason,
+        }, ensure_ascii=False))
+    else:
+        print(json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            }
+        }, ensure_ascii=False))
     sys.exit(0)
 
 
+def allow_cursor() -> None:
+    print(json.dumps({"permission": "allow"}, ensure_ascii=False))
+
+
 def main() -> int:
+    global CURSOR
     try:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
+    if not isinstance(payload, dict):
+        return 0
 
-    command = (payload.get("tool_input") or {}).get("command", "")
+    CURSOR = "command" in payload and "tool_input" not in payload
+    if CURSOR:
+        command = payload.get("command") or ""
+    else:
+        command = (payload.get("tool_input") or {}).get("command", "")
     if not command:
+        if CURSOR:
+            allow_cursor()
         return 0
     try:
         config = hook_config.load()
@@ -82,6 +108,8 @@ def main() -> int:
                 "Если это осознанно — уберите путь из команды и спросите пользователя."
             )
 
+    if CURSOR:
+        allow_cursor()
     return 0
 
 

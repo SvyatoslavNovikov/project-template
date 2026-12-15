@@ -37,15 +37,31 @@ CURL_WRITE_RE = re.compile(r"(^|\s)(-d|--data\S*|-F|--form|-T|--upload-file)(\s|
 HTTP_CLIENTS = {"curl", "invoke-restmethod", "invoke-webrequest", "irm", "iwr"}
 
 
+# Cursor beforeShellExecution кладёт command в корень и ждёт {"permission": ...}.
+CURSOR = False
+
+
 def ask(reason: str) -> None:
-    print(json.dumps({
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": reason + " Подтвердите, что пользователь дал на это команду.",
-        }
-    }, ensure_ascii=False))
+    text = reason + " Подтвердите, что пользователь дал на это команду."
+    if CURSOR:
+        print(json.dumps({
+            "permission": "ask",
+            "user_message": text,
+            "agent_message": text,
+        }, ensure_ascii=False))
+    else:
+        print(json.dumps({
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "ask",
+                "permissionDecisionReason": text,
+            }
+        }, ensure_ascii=False))
     sys.exit(0)
+
+
+def allow_cursor() -> None:
+    print(json.dumps({"permission": "allow"}, ensure_ascii=False))
 
 
 class Rules:
@@ -120,18 +136,29 @@ def check_script(script: Path, args: list[str], rules: Rules) -> None:
 
 
 def main() -> int:
+    global CURSOR
     try:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    command = (payload.get("tool_input") or {}).get("command", "")
+    if not isinstance(payload, dict):
+        return 0
+    CURSOR = "command" in payload and "tool_input" not in payload
+    if CURSOR:
+        command = payload.get("command") or ""
+    else:
+        command = (payload.get("tool_input") or {}).get("command", "")
     if not command:
+        if CURSOR:
+            allow_cursor()
         return 0
     try:
         rules = Rules(hook_config.load())
     except hook_config.ConfigError as exc:
         ask(str(exc) + ".")  # без настроек не знаем, что пишет наружу: спрашиваем на всё
     if not (rules.hosts or rules.apply_scripts or rules.client_stems):
+        if CURSOR:
+            allow_cursor()
         return 0
     cwd = payload.get("cwd") or str(ROOT)
 
@@ -157,6 +184,8 @@ def main() -> int:
         if seg.exe in HTTP_CLIENTS and rules.hosts and re.search(rules.hosts, seg.text):
             if HTTP_WRITE_RE.search(seg.text) or (seg.exe == "curl" and CURL_WRITE_RE.search(seg.text)):
                 ask("Прямой HTTP-запрос на запись во внешнюю систему.")
+    if CURSOR:
+        allow_cursor()
     return 0
 
 

@@ -23,6 +23,10 @@
 ## 2026-11-07
 - Статус `canceled` для требований, отменённых до реализации (из frame-crm): поле `cancel_reason`, папка `docs/requirements/_canceled/` вне дерева, правила в README и TRACEABILITY (инвариант 5). `docs_lint`: canceled только в `_canceled/` и с `cancel_reason`, пустой `children`, живые артефакты на canceled не ссылаются; тесты. `.ignore` исключает `_canceled/` из поиска, `CLAUDE.md` и агенты `req-writer`, `req-reviewer`, `test-case-author` её не читают.
 
+## 2026-11-21
+- Cursor, по образцу lk-context и без процессов ELKA: агенты в `.cursor/agents/` (те же шесть, модели Grok), скиллы в `.cursor/skills/` (копия четырёх скиллов шаблона; `meeting-notes` зовёт `generalPurpose` на `grok-4.7-medium`). Синхронизация скиллов — `scripts/sync-cursor-skills.py`.
+- Хуки Cursor — `.cursor/hooks.json`: те же проверки, что в `.claude/hooks/`, через перевод протокола, плюс `context_size_reminder` и `agent_model_guard` (общий агент только на Grok или Composer). `secret_guard` и `external_write_guard` отвечают и на событие Cursor (`command` в корне). Команды в `.claude/settings.json` больше не зависят от `CLAUDE_PROJECT_DIR`: в Cursor переменная пустая и хук искал скрипт в корне диска.
+
 ## 2026-11-09
 - Агенты `app-developer` (sonnet: код в репозитории приложения, общается только с основным потоком, системные решения возвращает готовыми) и `code-reviewer` (opus: независимое ревью кода без отчёта разработчика). `req-reviewer` проверяет, что системные решения выводятся из стори, эпика и NFR пользователя.
 - `CLAUDE.md`: граница решений (эпик, стори, NFR пользователя — пользователь; SR, ADR — основной поток после ревью), раздел «Разработка и решения»: разработка агентом вместо отдельной сессии, вопросы пользователю на языке продукта, список системных решений раз в этап. Имя каталога репозитория кода в шаблоне — `TBD`.
