@@ -3,7 +3,7 @@ CLAUDE.local.md
 .claude/settings.local.json
 
 # Сырые результаты агентов
-/tmp/agents/
+/tmp/
 
 __pycache__/
 
