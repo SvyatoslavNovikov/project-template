@@ -24,7 +24,7 @@ import {
  * Canvas cannot read the repo at runtime — update this block when artifacts change.
  */
 type Priority = "must" | "should" | "could";
-type ReqStatus = "draft" | "review" | "approved" | "implemented" | "obsolete";
+type ReqStatus = "draft" | "review" | "approved" | "in-progress" | "implemented" | "obsolete";
 type TestStatus = "draft" | "review" | "approved" | "automated" | "obsolete";
 
 type Requirement = {
@@ -76,22 +76,25 @@ function cellKind(
   return "draft";
 }
 
+const activeRequirements = REQUIREMENTS.filter((req) => req.status !== "obsolete");
+
+function storyIds(reqs: Requirement[]): string[] {
+  return [...new Set(reqs.filter((req) => req.storyId !== req.epicId).map((req) => req.storyId))];
+}
+
 function storyCovered(storyId: string): boolean {
-  const kids = REQUIREMENTS.filter(
+  const kids = activeRequirements.filter(
     (req) => req.storyId === storyId && req.priority === "must",
   );
   return kids.length > 0 && kids.every(requirementCovered);
 }
 
 function epicCovered(epicId: string): boolean {
-  const storyIds = [
-    ...new Set(
-      REQUIREMENTS.filter(
-        (req) => req.epicId === epicId && req.storyPriority === "must",
-      ).map((req) => req.storyId),
-    ),
-  ];
-  return storyIds.length > 0 && storyIds.every(storyCovered);
+  const kids = activeRequirements.filter((req) => req.epicId === epicId);
+  const stories = storyIds(kids.filter((req) => req.storyPriority === "must"));
+  const direct = kids.filter((req) => req.storyId === epicId && req.priority === "must");
+  return stories.length + direct.length > 0 &&
+    stories.every(storyCovered) && direct.every(requirementCovered);
 }
 
 function TraceGraph() {
@@ -255,7 +258,7 @@ function Matrix() {
         </Stack>
       </span>,
       <Text size="small" as="span">
-        {req.epicId} / {req.storyId}
+        {req.epicId === req.storyId ? req.epicId : `${req.epicId} / ${req.storyId}`}
       </Text>,
       req.priority,
       ok ? "yes" : "gap",
@@ -310,12 +313,12 @@ function Matrix() {
 }
 
 function Summary() {
-  const reqs = REQUIREMENTS.filter((req) => req.status !== "obsolete");
+  const reqs = activeRequirements;
   if (reqs.length === 0) return null;
   const covered = reqs.filter(requirementCovered).length;
   const must = reqs.filter((req) => req.priority === "must");
   const mustCovered = must.filter(requirementCovered).length;
-  const stories = [...new Set(reqs.map((req) => req.storyId))];
+  const stories = storyIds(reqs);
   const epics = [...new Set(reqs.map((req) => req.epicId))];
   const storiesOk = stories.filter(storyCovered).length;
   const epicsOk = epics.filter(epicCovered).length;
@@ -377,13 +380,12 @@ export default function CoverageMatrix() {
             variant="ghost"
             onClick={() =>
               dispatch({
-                type: "newComposerChat",
-                userPrompt:
-                  "Пересканируй docs/requirements и docs/tests и обнови снимок REQUIREMENTS/TESTS в canvas матрицы покрытия.",
+                type: "openFile",
+                path: "docs/tests/README.md",
               })
             }
           >
-            Refresh snapshot from docs
+            How to refresh the snapshot
           </Button>
         </Row>
       </Stack>
@@ -430,7 +432,7 @@ export default function CoverageMatrix() {
         rows={[
           ["SR / NFR", "≥1 covering test with verifies → this ID"],
           ["User story", "every must child SR/NFR is covered"],
-          ["Epic", "every must child story is covered"],
+          ["Epic", "every must story and direct must NFR is covered"],
         ]}
         striped
       />
