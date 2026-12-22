@@ -37,8 +37,8 @@ git -C "<новый каталог>" checkout --detach "<полный SHA>"
 
 | Компонент | Назначение | Коммит |
 |---|---|---|
-| [agent-toolkit](https://github.com/SvyatoslavNovikov/agent-toolkit) | Подключение проекта и проверка привязки | `61f4cb9b6299d4b38c31826b8dc3e6d5e3273feb` |
-| [git-docs-toolkit](https://github.com/SvyatoslavNovikov/git-docs-toolkit) | Требования, тесты и проверка документов | `b9684eff8c7bbf1aefcead93ba66fd1abd2dc7c6` |
+| [agent-toolkit](https://github.com/SvyatoslavNovikov/agent-toolkit) | Подключение проекта и проверка привязки | `be49054bfdde97ecbc0f315f57489d6211b04a47` |
+| [git-docs-toolkit](https://github.com/SvyatoslavNovikov/git-docs-toolkit) | Требования, тесты и проверка документов | `afd221e193349c794e89f2a64ef5882a39d27fdf` |
 
 Проверь Git, Python 3.10+ и доступность PyYAML 6.x в выбранном интерпретаторе. При отсутствии библиотеки предложи [PyYAML](https://pypi.org/project/PyYAML/) по тем же правилам. Для ручной установки дай команду `python -m pip install "PyYAML>=6,<7"` в изолированном окружении и попроси путь к его Python. Пока выбор не сделан, не запускай установку зависимостей даже по SETUP профиля.
 
