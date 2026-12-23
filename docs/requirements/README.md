@@ -109,6 +109,11 @@ external:
 SR и NFR: `draft` → `review` → `approved` → `in-progress` → `implemented` → `obsolete` (без `acceptance`)
 
 Окончания без релиза: `draft` | `review` | `approved` | `in-progress` → `canceled`; `approved` | `in-progress` | `acceptance` | `implemented` (релиз не вышел) → `superseded`.
+
+| Статус | Смысл |
+|---|---|
+| `draft` | черновик |
+| `review` | готово к ревью |
 | `approved` | утверждено: можно проектировать и реализовывать |
 | `in-progress` | идёт реализация |
 | `acceptance` | эпик или стори на приёмке у пользователя, см. «Приёмка» |
